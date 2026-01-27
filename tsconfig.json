@@ -1,0 +1,17 @@
+{
+  "extends": "expo/tsconfig.base",
+  "compilerOptions": {
+    "strict": true,
+    "paths": {
+      "@/*": [
+        "./*"
+      ]
+    }
+  },
+  "include": [
+    "**/*.ts",
+    "**/*.tsx",
+    ".expo/types/**/*.ts",
+    "expo-env.d.ts"
+, "app/drawer/tabs/index.jsx", "app/_layout.jsx", "app/drawer/tabs/profile.jsx", "app/drawer/tabs/wallet.jsx", "app/drawer/tabs/insight.jsx", "app/drawer/tabs/_layout.jsx"  ]
+}
