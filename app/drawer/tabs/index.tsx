@@ -16,12 +16,15 @@ import PressHoldCircularProgress from "../../../components/PressHoldCircularProg
 // amount → the ₹ value logged each time user completes a long-press
 // color  → the budget-progress arc colour
 const TASKS = [
-  { id: "snack",     label: "🍪 Snack",     amount: 50,  color: "#FB923C" },
-  { id: "coffee",    label: "☕ Coffee",     amount: 80,  color: "#14B8A6" },
-  { id: "water",     label: "💧 Water",     amount: 20,  color: "#3B82F6" },
-  { id: "lunch",     label: "🍜 Lunch",     amount: 120, color: "#A855F7" },
-  { id: "transport", label: "🚌 Transport", amount: 40,  color: "#EC4899" },
-  { id: "fruit",     label: "🍎 Fruit",     amount: 30,  color: "#22C55E" },
+    { id: "Breakfast", label: "🍜 Breakfast",  amount: 120,type:"once",  color: "#A855F7" },
+    
+    { id: "snack",     label: "🍪 Snack",     amount: 50, type:"multi", color: "#FB923C" },
+    { id: "coffee",    label: "☕ Coffee",     amount: 80, type:"multi",  color: "#14B8A6" },
+    { id: "lunch",     label: "🍜 Lunch",     amount: 120,type:"once",  color: "#A855F7" },
+    { id: "water",     label: "💧 Water",     amount: 20,  type:"multi", color: "#3B82F6" },
+    { id: "transport", label: "🚌 Transport", amount: 40, type:"once",  color: "#EC4899" },
+    { id: "fruit",     label: "🍎 Fruit",     amount: 30, type:"multi",  color: "#22C55E" },
+    { id: "Dinner",     label: "🍜 Dinner",     amount: 120,type:"once",  color: "#A855F7" },
 ];
 
 export default function Home() {
@@ -62,7 +65,7 @@ export default function Home() {
           {/* BALANCE */}
           <View style={styles.balanceBox}>
             <Text style={styles.balanceLabel}>Available Balance</Text>
-            <Text style={styles.balanceAmount}>₹{balance}</Text>
+            <Text style={styles.balanceAmount}>₹{Math.max(balance, 0)}</Text>
           </View>
 
           {/* STATS */}
@@ -116,7 +119,7 @@ export default function Home() {
                 key={tx.id}
                 title={tx.type === "expense" ? (tx.category ?? "Expense") : "Income"}
                 date={new Date(tx.date).toLocaleString()}
-                amount={`₹${tx.amount}`}
+                amount={tx.type === "expense" ? `-₹${tx.amount}` : `₹${tx.amount}`}
                 color={tx.type === "expense" ? "#EF4444" : "#22C55E"}
               />
             ))

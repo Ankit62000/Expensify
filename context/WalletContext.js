@@ -1,8 +1,10 @@
 import React, { createContext, useContext, useState, useEffect } from "react";
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
+// 1️⃣ Create context
 const WalletContext = createContext(undefined);
 
+// 2️⃣ Provider component
 export function WalletProvider({ children }) {
   const [balance, setBalance] = useState(0);
   const [transactions, setTransactions] = useState([]);
@@ -10,7 +12,6 @@ export function WalletProvider({ children }) {
   const [customCategories, setCustomCategories] = useState([]);
   const [lastExpenseAmount, setLastExpenseAmount] = useState(0);
 
-  // ── load persisted data + recalculate balance ──
   useEffect(() => {
     (async () => {
       try {
@@ -18,10 +19,10 @@ export function WalletProvider({ children }) {
         if (saved) {
           const parsed = JSON.parse(saved);
           setTransactions(parsed);
-
-          // rebuild balance from full history so it survives app restarts
-          const bal = parsed.reduce((sum, tx) =>
-            tx.type === "income" ? sum + tx.amount : sum - tx.amount, 0);
+          const bal = parsed.reduce(
+            (sum, tx) => (tx.type === "income" ? sum + tx.amount : sum - tx.amount),
+            0
+          );
           setBalance(bal);
         }
 
@@ -33,68 +34,41 @@ export function WalletProvider({ children }) {
     })();
   }, []);
 
-  // ── add income ──
+  // Add income
   const addIncome = (amount, data = {}) => {
-    const newTx = {
-      id: Date.now(),
-      type: "income",
-      amount,
-      date: new Date().toISOString(),
-      ...data,   // caller can override date, add notes, etc.
-    };
-
+    const newTx = { id: Date.now(), type: "income", amount, date: new Date().toISOString(), ...data };
     setBalance(prev => prev + amount);
-
-    // functional updater → never reads stale transactions
     setTransactions(prev => {
       const updated = [newTx, ...prev];
-      AsyncStorage.setItem('transactions', JSON.stringify(updated))
-        .catch(err => console.log("Error saving transactions:", err));
+      AsyncStorage.setItem('transactions', JSON.stringify(updated)).catch(console.log);
       return updated;
     });
   };
 
-  // ── add expense ──
-  // data can contain: { category, paymentMethod, description, date }
-  // all fields get spread onto the transaction object, so tx.category is available
-  // in the transaction log automatically
+  // Add expense
   const addExpense = (amount, data = {}) => {
-    const newTx = {
-      id: Date.now(),
-      type: "expense",
-      amount,
-      date: new Date().toISOString(),
-      ...data,   // { category: "🍪 Snack" } lands here → tx.category
-    };
-
+    if (balance <= 0) {
+      alert("Insufficient balance");
+      return;
+    }
+    if (amount > balance) {
+      alert("Insufficient balance for this expense");
+      return;
+    }
+    const newTx = { id: Date.now(), type: "expense", amount, date: new Date().toISOString(), ...data };
     setBalance(prev => prev - amount);
     setLastExpenseAmount(amount);
-
-    // functional updater → always has the correct previous array
     setTransactions(prev => {
       const updated = [newTx, ...prev];
-      AsyncStorage.setItem('transactions', JSON.stringify(updated))
-        .catch(err => console.log("Error saving transactions:", err));
+      AsyncStorage.setItem('transactions', JSON.stringify(updated)).catch(console.log);
       return updated;
     });
-
-    AsyncStorage.setItem('lastExpenseAmount', amount.toString())
-      .catch(err => console.log("Error saving lastExpenseAmount:", err));
   };
 
-  // ── add card ──
-  const addCard = (card) => {
-    setCards(prev => [{ id: Date.now(), ...card }, ...prev]);
-  };
+  const addCard = (card) => setCards(prev => [{ id: Date.now(), ...card }, ...prev]);
+  const addCustomCategory = (category) => setCustomCategories(prev => prev.includes(category) ? prev : [category, ...prev]);
 
-  // ── add custom category ──
-  const addCustomCategory = (category) => {
-    setCustomCategories(prev => {
-      if (!prev.includes(category)) return [category, ...prev];
-      return prev;
-    });
-  };
-
+  // 3️⃣ Return provider with value
   return (
     <WalletContext.Provider
       value={{
@@ -115,6 +89,7 @@ export function WalletProvider({ children }) {
   );
 }
 
+// 4️⃣ Hook to use context (must be outside JSX)
 export const useWallet = () => {
   const context = useContext(WalletContext);
   if (!context) throw new Error("useWallet must be used within a WalletProvider");
