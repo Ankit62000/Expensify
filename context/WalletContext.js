@@ -1,10 +1,8 @@
 import React, { createContext, useContext, useState, useEffect } from "react";
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-// Create the Wallet Context
 const WalletContext = createContext(undefined);
 
-// Wallet Provider component
 export function WalletProvider({ children }) {
   const [balance, setBalance] = useState(0);
   const [transactions, setTransactions] = useState([]);
@@ -12,57 +10,84 @@ export function WalletProvider({ children }) {
   const [customCategories, setCustomCategories] = useState([]);
   const [lastExpenseAmount, setLastExpenseAmount] = useState(0);
 
-  // Load saved transactions and last expense on mount
+  // ── load persisted data + recalculate balance ──
   useEffect(() => {
-    AsyncStorage.getItem('transactions').then(saved => {
-      if (saved) setTransactions(JSON.parse(saved));
-    });
-    AsyncStorage.getItem('lastExpenseAmount').then(saved => {
-      if (saved) setLastExpenseAmount(Number(saved));
-    });
+    (async () => {
+      try {
+        const saved = await AsyncStorage.getItem('transactions');
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          setTransactions(parsed);
+
+          // rebuild balance from full history so it survives app restarts
+          const bal = parsed.reduce((sum, tx) =>
+            tx.type === "income" ? sum + tx.amount : sum - tx.amount, 0);
+          setBalance(bal);
+        }
+
+        const lastExp = await AsyncStorage.getItem('lastExpenseAmount');
+        if (lastExp) setLastExpenseAmount(Number(lastExp));
+      } catch (e) {
+        console.log("Failed to load wallet data", e);
+      }
+    })();
   }, []);
 
-  // Add income transaction
+  // ── add income ──
   const addIncome = (amount, data = {}) => {
+    const newTx = {
+      id: Date.now(),
+      type: "income",
+      amount,
+      date: new Date().toISOString(),
+      ...data,   // caller can override date, add notes, etc.
+    };
+
     setBalance(prev => prev + amount);
-    setTransactions(prev => [
-      { id: Date.now(), type: "income", amount, date: new Date().toISOString(), ...data },
-      ...prev,
-    ]);
+
+    // functional updater → never reads stale transactions
+    setTransactions(prev => {
+      const updated = [newTx, ...prev];
+      AsyncStorage.setItem('transactions', JSON.stringify(updated))
+        .catch(err => console.log("Error saving transactions:", err));
+      return updated;
+    });
   };
 
-  // Add expense transaction
-const addExpense = (amount, data = {}) => {
-  const newTransaction = {
-    id: Date.now(),
-    type: 'expense',
-    amount,
-    date: new Date().toISOString(),
-    ...data,
+  // ── add expense ──
+  // data can contain: { category, paymentMethod, description, date }
+  // all fields get spread onto the transaction object, so tx.category is available
+  // in the transaction log automatically
+  const addExpense = (amount, data = {}) => {
+    const newTx = {
+      id: Date.now(),
+      type: "expense",
+      amount,
+      date: new Date().toISOString(),
+      ...data,   // { category: "🍪 Snack" } lands here → tx.category
+    };
+
+    setBalance(prev => prev - amount);
+    setLastExpenseAmount(amount);
+
+    // functional updater → always has the correct previous array
+    setTransactions(prev => {
+      const updated = [newTx, ...prev];
+      AsyncStorage.setItem('transactions', JSON.stringify(updated))
+        .catch(err => console.log("Error saving transactions:", err));
+      return updated;
+    });
+
+    AsyncStorage.setItem('lastExpenseAmount', amount.toString())
+      .catch(err => console.log("Error saving lastExpenseAmount:", err));
   };
 
-  const updated = [newTransaction, ...transactions];
-  setTransactions(updated);
-  setLastExpenseAmount(amount);
-  setBalance(prev => prev - amount); // update balance
-
-  // Use .then() instead of await
-  AsyncStorage.setItem('transactions', JSON.stringify(updated))
-    .catch(err => console.log("Error saving transactions:", err));
-
-  AsyncStorage.setItem('lastExpenseAmount', amount.toString())
-    .catch(err => console.log("Error saving lastExpenseAmount:", err));
-};
-
-  // Add a card
+  // ── add card ──
   const addCard = (card) => {
-    setCards(prev => [
-      { id: Date.now(), ...card },
-      ...prev,
-    ]);
+    setCards(prev => [{ id: Date.now(), ...card }, ...prev]);
   };
 
-  // Add custom category
+  // ── add custom category ──
   const addCustomCategory = (category) => {
     setCustomCategories(prev => {
       if (!prev.includes(category)) return [category, ...prev];
@@ -90,7 +115,6 @@ const addExpense = (amount, data = {}) => {
   );
 }
 
-// Custom hook to use the Wallet Context
 export const useWallet = () => {
   const context = useContext(WalletContext);
   if (!context) throw new Error("useWallet must be used within a WalletProvider");
